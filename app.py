@@ -29,9 +29,21 @@ class Order(db.Model):
  address=db.Column(db.String(250),nullable=False)
 with app.app_context():
  db.create_all()
- if os.getenv('ADMIN_PASSWORD') and os.getenv('ADMIN_PHONE') and not User.query.filter_by(phone=os.environ['ADMIN_PHONE']).first():
-  db.session.add(User(phone=os.environ['ADMIN_PHONE'],password=generate_password_hash(os.environ['ADMIN_PASSWORD']),role='admin',approved=True))
+ phone=os.getenv('ADMIN_PHONE','').strip()
+ password=os.getenv('ADMIN_PASSWORD','')
+ if phone and password:
+  owner=User.query.filter_by(phone=phone).first()
+  if owner is None:
+   db.session.add(User(phone=phone,password=generate_password_hash(password),role='admin',approved=True))
+  elif owner.role=='admin':
+   if not check_password_hash(owner.password,password):
+    owner.password=generate_password_hash(password)
+   owner.approved=True
+  else:
+   app.logger.error('Configured admin identifier conflicts with a non-admin account')
   db.session.commit()
+ else:
+  app.logger.warning('Admin configuration missing')
 CATS=['مطاعم','صيدليات','بقالات','ورد وهدايا']
 @app.get('/health')
 def health():
@@ -46,7 +58,7 @@ def home():
   f=request.form;a=f.get('action')
   if not secrets.compare_digest(f.get('csrf',''),session['csrf']):abort(403)
   if a=='login' and not u:
-   x=User.query.filter_by(phone=f.get('phone','')).first()
+   x=User.query.filter_by(phone=f.get('phone','').strip()).first()
    if not x or not check_password_hash(x.password,f.get('password','')):return 'بيانات الدخول غير صحيحة',401
    session.clear();session['uid']=x.id
   elif a=='register' and not u:
