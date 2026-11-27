@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: dabora-delivery
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dabora-delivery-db
+          property: connectionString
+      - key: ADMIN_PHONE
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+databases:
+  - name: dabora-delivery-db
+    plan: free
+    region: frankfurt
